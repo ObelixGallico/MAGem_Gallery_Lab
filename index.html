@@ -35,9 +35,12 @@ async function scan(){
   if(token!==scanToken)return;
   items.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"}));
   const frag=document.createDocumentFragment();
-  for(const r of items){const b=document.createElement("button");b.className="card";b.type="button";const t=document.createElement("div");t.className="thumb";t.textContent="▶";const n=document.createElement("span");n.className="name";n.append(document.createTextNode(r.name));const m=document.createElement("span");m.className="meta";m.textContent="Miniatura in attesa";n.append(m);b.append(t,n);b.onclick=()=>select(r,b);r.card=b;r.thumb=t;r.meta=m;byCard.set(b,r);observer.observe(b);frag.append(b)}
-  grid.append(frag);count.textContent=items.length+" video";
+  for(const r of items){const b=document.createElement("button");b.className="card";b.type="button";const t=document.createElement("div");t.className="thumb";t.textContent="▶";const n=document.createElement("span");n.className="name";n.append(document.createTextNode(r.name));const m=document.createElement("span");m.className="meta";m.textContent="Miniatura in attesa";n.append(m);b.append(t,n);b.onclick=()=>select(r,b);r.card=b;r.thumb=t;r.meta=m;byCard.set(b,r);frag.append(b)}
+  grid.append(frag);for(const r of items)observer.observe(r.card);count.textContent=items.length+" video";
   say(items.length?"Elenco pronto ("+items.length+" video). Le miniature delle schede visibili partono per prime.":"Nessun MP4 trovato.");
+  // DESCRIZIONE: 08/12/2026 - 21:10 - avvio esplicito delle miniature iniziali dopo il rendering delle schede.
+  // MOTIVO: garantire l'accodamento anche quando IntersectionObserver non notifica subito le schede appena inserite.
+  const limit=Math.min(items.length,8);for(let i=0;i<limit;i++){const r=items[i],rect=r.card.getBoundingClientRect();if(rect.bottom>=-400&&rect.top<=window.innerHeight+400&&!r.done&&!r.queued){r.queued=true;queue.push(r)}}pump();
  }catch(e){say("Errore di enumerazione: "+e.message)}
 }
 function pump(){while(active<WORKERS&&queue.length){const r=queue.shift();if(r.done)continue;active++;thumbnail(r).finally(()=>{active--;pump()})}}

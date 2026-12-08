@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>MAGem Android Picker Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px 14px 40px;background:#10151f;color:#f3f6fa;font:16px system-ui;max-width:850px;margin:auto}h1{font-size:1.35rem;margin:0 0 8px}.muted{color:#aab6c6;font-size:.9rem;line-height:1.45}.panel{background:#1b2432;border:1px solid #344154;border-radius:13px;padding:14px;margin:14px 0}.pick{display:block;width:100%;padding:15px;border:0;border-radius:11px;background:#1769aa;color:white;font-size:1rem;font-weight:600}.stats{font-size:.9rem;white-space:pre-wrap;color:#d4deea}#files{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.item{min-width:0;background:#1b2432;border:1px solid #344154;border-radius:10px;overflow:hidden}.item video{display:block;width:100%;aspect-ratio:16/9;background:#080c13;object-fit:contain}.item div{padding:9px;font-size:.82rem;overflow-wrap:anywhere}.small{color:#aab6c6;font-size:.72rem;margin-top:4px}@media(min-width:650px){#files{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<h1>MAGem Android Picker Lab</h1>
+<p class="muted">Prova isolata del selettore multimediale nativo Android tramite Chrome. Nessuna cartella viene richiesta e nessun file viene modificato.</p>
+<div class="panel">
+  <button class="pick" id="pick">Apri galleria Android · scegli video</button>
+  <input id="videos" type="file" accept="video/*" multiple hidden>
+  <p class="muted">Dopo aver premuto il pulsante dovrebbe apparire il selettore di foto e video del telefono. Seleziona anche più filmati, se il sistema lo consente.</p>
+</div>
+<div class="panel stats" id="status">In attesa della selezione.</div>
+<section id="files"></section>
+<p class="muted">Questa prova riceve soltanto i file che selezioni. Non legge la cartella di origine e non può scrivere JSON accanto ai video. Serve a verificare la qualità e la rapidità della selezione nativa.</p>
+</main>
+<script>
+(()=>{
+const input=document.getElementById("videos"),pick=document.getElementById("pick"),status=document.getElementById("status"),files=document.getElementById("files");
+let urls=[];
+function clear(){for(const u of urls)URL.revokeObjectURL(u);urls=[];files.replaceChildren()}
+pick.addEventListener("click",()=>input.click());
+input.addEventListener("change",()=>{
+ clear();
+ const chosen=Array.from(input.files||[]);
+ if(!chosen.length){status.textContent="Nessun video selezionato.";return}
+ const total=chosen.reduce((n,f)=>n+f.size,0);
+ status.textContent="Selezionati: "+chosen.length+" video\nDimensione complessiva: "+(total/1048576).toFixed(1)+" MB\nTipo di selezione: file restituiti dal selettore Android/Chrome.";
+ for(const f of chosen){
+  const card=document.createElement("article");card.className="item";
+  const v=document.createElement("video");v.controls=true;v.preload="metadata";v.playsInline=true;
+  const url=URL.createObjectURL(f);urls.push(url);v.src=url;
+  const info=document.createElement("div");info.append(document.createTextNode(f.name));
+  const meta=document.createElement("div");meta.className="small";meta.textContent=(f.size/1048576).toFixed(1)+" MB · "+(f.type||"tipo non dichiarato");
+  info.append(meta);card.append(v,info);files.append(card);
+ }
+});
+})();
+</script>
+<!-- DESCRIZIONE: 08/12/2026 - 21:04 - pagina autonoma per testare il selettore video nativo Android.
+     MOTIVO: verificare anteprime e selezione multipla del sistema senza coinvolgere MAGem VideoLab o la galleria HTML. -->
+</body></html>

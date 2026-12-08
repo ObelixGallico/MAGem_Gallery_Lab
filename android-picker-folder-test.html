@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111827">
+<title>MAGem Picker + Folder Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px 14px 40px;background:#10151f;color:#f3f6fa;font:16px system-ui;max-width:900px;margin:auto}h1{font-size:1.3rem;margin:0 0 8px}.muted{color:#aab6c6;font-size:.9rem;line-height:1.45}.panel{background:#1b2432;border:1px solid #344154;border-radius:13px;padding:14px;margin:14px 0}.btn{display:block;width:100%;padding:14px;border:0;border-radius:11px;background:#1769aa;color:white;font-size:1rem;font-weight:600;margin:8px 0}.btn.secondary{background:#344154}.stats{font-size:.9rem;white-space:pre-wrap;color:#d4deea}.item{padding:10px 0;border-top:1px solid #344154;overflow-wrap:anywhere}.small{color:#aab6c6;font-size:.78rem}code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>MAGem Picker + Folder Lab</h1>
+<p class="muted">Esperimento autonomo: selettore video Android e accesso separato alla cartella scelta. Non modifica né crea file.</p>
+<section class="panel">
+<b>Fase 1 · Selettore video Android</b>
+<button class="btn" id="pick">Apri selettore e scegli 2–3 video</button>
+<input id="videos" type="file" accept="video/*" multiple hidden>
+<p class="muted">Quando si apre il selettore, prima di scegliere i video, fai uno screenshot e invialo. Ci serve vedere se le miniature sono presenti direttamente nell'interfaccia Android.</p>
+<div id="picked" class="stats">Nessun video selezionato.</div>
+</section>
+<section class="panel">
+<b>Fase 2 · Accesso alla cartella originale</b>
+<button class="btn secondary" id="folder">Scegli la cartella che contiene quei video</button>
+<p class="muted">Seleziona la stessa cartella da cui provengono i video. Chiederemo accesso in lettura/scrittura, ma non scriveremo o modificheremo nulla.</p>
+<div id="folderResult" class="stats">Cartella non ancora selezionata.</div>
+</section>
+<section class="panel">
+<b>Fase 3 · Confronto</b>
+<div id="comparison" class="stats">In attesa delle due prove.</div>
+</section>
+<p class="muted">Il confronto per nome, dimensione e data modifica è un riscontro pratico, non una prova crittografica di identità. Il test non crea JSON, non cambia i video e non conserva permessi dopo la chiusura della pagina.</p>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);let selectedFiles=[],dirHandle=null,folderFiles=[];
+$("pick").onclick=()=>$("videos").click();
+$("videos").addEventListener("change",()=>{
+ selectedFiles=Array.from($("videos").files||[]);
+ $("picked").textContent=selectedFiles.length?"Restituiti dal selettore: "+selectedFiles.length+" video\n"+selectedFiles.map(f=>f.name+" · "+(f.size/1048576).toFixed(1)+" MB · "+new Date(f.lastModified).toLocaleString()).join("\n"):"Nessun video selezionato.";
+ compare();
+});
+$("folder").onclick=async()=>{
+ if(!window.showDirectoryPicker){$("folderResult").textContent="showDirectoryPicker non disponibile in questo browser.";return}
+ try{
+  dirHandle=await window.showDirectoryPicker({mode:"readwrite"});
+  const p=await dirHandle.queryPermission({mode:"readwrite"});
+  folderFiles=[];let n=0;
+  for await(const [name,h] of dirHandle.entries()){
+   if(h.kind==="file"&&/\.mp4$/i.test(name)){folderFiles.push({name,handle:h});}
+   n++;
+  }
+  $("folderResult").textContent="Cartella autorizzata: "+dirHandle.name+"\nPermesso lettura/scrittura: "+p+"\nVoci enumerate: "+n+"\nVideo MP4 trovati: "+folderFiles.length+"\nNessun file è stato scritto o modificato.";
+  compare();
+ }catch(e){if(e.name!=="AbortError")$("folderResult").textContent="Errore: "+e.name+" · "+e.message}
+};
+function compare(){
+ if(!selectedFiles.length||!dirHandle){$("comparison").textContent="Per confrontare servono i video selezionati e la cartella autorizzata.";return}
+ const lines=selectedFiles.map(f=>{
+  const matches=folderFiles.filter(x=>x.name===f.name);
+  if(!matches.length)return f.name+"\n  NON trovato nella cartella scelta.";
+  return f.name+"\n  Trovato per nome ("+matches.length+" corrispondenza/e).\n  "+(matches.length===1?"Dimensione "+(matches[0].handle? "da verificare":""):"") ;
+ });
+ $("comparison").textContent=lines.join("\n\n")+"\n\nNota: confronto iniziale per nome. La verifica di dimensione e lastModified viene eseguita leggendo il file dalla cartella.";
+ verifyDetails();
+}
+async function verifyDetails(){
+ if(!selectedFiles.length||!dirHandle)return;
+ const out=[];
+ for(const f of selectedFiles){
+  const found=folderFiles.filter(x=>x.name===f.name);
+  if(found.length!==1){out.push(f.name+": "+(found.length?"nome duplicato":"non trovato"));continue}
+  try{
+   const local=await found[0].handle.getFile();
+   const sameSize=local.size===f.size,sameDate=local.lastModified===f.lastModified;
+   out.push(f.name+": "+(sameSize&&sameDate?"nome, dimensione e data coincidono":"dati diversi")+
+    "\n  selettore: "+f.size+" byte / "+f.lastModified+
+    "\n  cartella:  "+local.size+" byte / "+local.lastModified);
+  }catch(e){out.push(f.name+": lettura da cartella fallita: "+e.name+" "+e.message)}
+ }
+ $("comparison").textContent=out.join("\n\n")+
+ "\n\nLa coincidenza dei metadati non equivale a un'identità crittografica. Nessun hash calcolato e nessuna scrittura eseguita.";
+}
+})();
+</script>
+<!-- DESCRIZIONE: 08/12/2026 - 21:15 - test isolato selettore Android + directory handle readwrite.
+MOTIVO: verificare separatamente anteprime native, corrispondenza dei file e permesso cartella senza modificare contenuti. -->
+</body></html>

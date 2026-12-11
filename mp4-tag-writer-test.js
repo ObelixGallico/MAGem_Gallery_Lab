@@ -232,8 +232,17 @@
     return box("meta", writeU32(0), hdlr, box("keys", writeU32(0), writeU32(1), makeKeyEntry()),
       box("ilst", makeTagItem(1, value)));
   }
+  /*
+   * MODIFICA: 11/12/2026
+   * DESCRIZIONE: valida il valore in base al tag MAGem selezionato.
+   * MOTIVO: MAGem_ID mantiene il formato data-ora-UUID; MAGem_Folder_ID è un identificativo distinto.
+   */
   function prepareWrite(bytes, value) {
-    if (typeof value !== "string" || !/^\d{8}_\d{6}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) fail("formato MAGem_ID non valido; atteso YYYYMMDD_HHMMSS_UUID.");
+    if (typeof value !== "string" || !value.trim() || value.length > 256) fail("valore del metadato vuoto o non valido.");
+    if (TAG_NAME === "MAGem_ID" &&
+        !/^\d{8}_\d{6}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
+      fail("formato MAGem_ID non valido; atteso YYYYMMDD_HHMMSS_UUID.");
+    }
     const { moov, moovChildren, mdats, requiresOffsetAdjustment, metas } = locate(bytes);
     const existingId = read(bytes);
     if (existingId && existingId !== value) fail("MAGem_ID già assegnato e immutabile; aggiornamento rifiutato.");

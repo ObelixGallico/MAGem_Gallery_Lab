@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111827"><title>MAGem · Handle Bridge · Manager</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px 14px 40px;background:#10151f;color:#f3f6fa;font:16px/1.45 system-ui;max-width:820px;margin:auto}h1{font-size:1.3rem}.muted{color:#aab6c6;font-size:.9rem}.panel{background:#1b2432;border:1px solid #344154;border-radius:13px;padding:14px;margin:14px 0}button{width:100%;padding:13px;margin:6px 0;border:1px solid #40516a;border-radius:10px;background:#263449;color:white;font:inherit}.primary{background:#1769aa}.status{white-space:pre-wrap;overflow-wrap:anywhere;background:#0d1521;padding:12px;border-radius:9px;font-size:.88rem;color:#d4deea}a{color:#8fc5ff}
+</style></head><body><main>
+<h1>MAGem · Handle Bridge — lato Manager</h1>
+<p class="muted">Prova isolata. Autorizza una cartella e salva il suo handle in IndexedDB. Non legge né modifica i video.</p>
+<section class="panel">
+<strong>1 · Autorizza la cartella</strong>
+<button class="primary" id="choose">Scegli cartella di prova</button>
+<div class="status" id="status">Nessuna cartella autorizzata.</div>
+</section>
+<section class="panel">
+<strong>2 · Salva handle in IndexedDB</strong>
+<button id="save" disabled>Salva handle di questa cartella</button>
+<button id="readback" disabled>Rileggi handle dal database</button>
+<button id="clear">Cancella soltanto il record di prova</button>
+<div class="status" id="db">Database non ancora verificato.</div>
+</section>
+<p class="muted">Database: MAGem_Handle_Bridge_Test · archivio: folders · chiave: TEST_FOLDER_01. Non viene scritto nulla nei metadati MP4.</p>
+<p><a href="./handle-bridge-videolab-test.html">Apri la pagina di prova lato VideoLab</a> · <a href="./android-picker-handle-test.html">Prova 1: confronto selettori</a></p>
+<script>
+(()=>{const $=id=>document.getElementById(id);const DB="MAGem_Handle_Bridge_Test",STORE="folders",KEY="TEST_FOLDER_01";let dir=null,db=null;
+function out(id,v){$(id).textContent=typeof v==="string"?v:JSON.stringify(v,null,2)}
+function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE)};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function tx(mode,fn){return new Promise((ok,no)=>{const t=db.transaction(STORE,mode),s=t.objectStore(STORE);let val;try{val=fn(s)}catch(e){no(e);return}t.oncomplete=()=>ok(val);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||Error("Transazione annullata"))})}
+(async()=>{try{db=await openDB();out("db","IndexedDB pronto. Origine: "+location.origin)}catch(e){out("db","Errore IndexedDB: "+e.message)}})();
+$("choose").onclick=async()=>{try{dir=await showDirectoryPicker({mode:"readwrite"});const p=await dir.queryPermission({mode:"readwrite"});out("status",{cartella:dir.name,handleType:dir.constructor?.name,kind:dir.kind,permesso:p});$("save").disabled=false}catch(e){out("status",e.name+" · "+e.message)}};
+$("save").onclick=async()=>{try{await tx("readwrite",s=>s.put({folderId:"MAGem_Folder_ID_TEST_01",handle:dir,folderName:dir.name,savedAt:new Date().toISOString()},KEY));$("readback").disabled=false;out("db","Handle salvato. Ora apri la pagina lato VideoLab e prova a recuperarlo.")}catch(e){out("db","Salvataggio fallito: "+e.name+" · "+e.message)}};
+$("readback").onclick=async()=>{try{const value=await new Promise((ok,no)=>{const t=db.transaction(STORE,"readonly"),r=t.objectStore(STORE).get(KEY);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});out("db",value?{recordFound:true,folderId:value.folderId,folderName:value.folderName,handleType:value.handle?.constructor?.name,kind:value.handle?.kind,savedAt:value.savedAt}:{recordFound:false})}catch(e){out("db","Lettura fallita: "+e.message)}};
+$("clear").onclick=async()=>{try{await tx("readwrite",s=>s.delete(KEY));$("readback").disabled=true;out("db","Record di prova cancellato.")}catch(e){out("db","Cancellazione fallita: "+e.message)}};
+})();
+</script></main></body></html>

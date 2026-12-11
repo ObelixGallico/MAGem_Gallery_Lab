@@ -1,5 +1,11 @@
 "use strict";
 
+/* MODIFICA: 11/12/2026
+ * DESCRIZIONE: copia sperimentale del writer MP4 con selezione dinamica del nome del tag mdta.
+ * MOTIVO: testare MAGem_Folder_ID senza intervenire sul modulo del Manager di produzione.
+ * SICUREZZA: la pagina crea una nuova copia MP4 e non apre mai il sorgente in scrittura.
+ */
+
 /*
  * MODIFICA: 09/12/2026 - 19:50
  * DESCRIZIONE: introduce la lettura e l'aggiornamento non distruttivo del tag MP4 MAGem_ID.

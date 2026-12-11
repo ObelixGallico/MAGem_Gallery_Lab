@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111827"><title>MAGem · Test instradamento cartelle · VideoLab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px 14px 40px;background:#10151f;color:#f3f6fa;font:16px/1.45 system-ui;max-width:820px;margin:auto}h1{font-size:1.3rem}.muted{color:#aab6c6;font-size:.9rem}.panel{background:#1b2432;border:1px solid #344154;border-radius:13px;padding:14px;margin:14px 0}button,input{width:100%;padding:13px;margin:6px 0;border:1px solid #40516a;border-radius:10px;background:#263449;color:white;font:inherit}.primary{background:#1769aa}.status{white-space:pre-wrap;overflow-wrap:anywhere;background:#0d1521;padding:12px;border-radius:9px;font-size:.88rem;color:#d4deea}a{color:#8fc5ff}
+</style></head><body><main>
+<h1>MAGem · Test instradamento cartelle — VideoLab</h1>
+<p class="muted">Simula la lettura di MAGem_Folder_ID dai metadati MP4. Cerca in IndexedDB la cartella corrispondente, verifica il permesso ed elenca i file. Non seleziona né modifica video o JSON.</p>
+<section class="panel">
+<strong>1 · Inserisci l'identificativo letto dal video</strong>
+<label for="fid">MAGem_Folder_ID (simulazione)</label><input id="fid" value="MAGem_Folder_ID_TEST_01" autocomplete="off">
+<button class="primary" id="lookup">Cerca cartella in IndexedDB</button>
+<div class="status" id="status">In attesa.</div>
+</section>
+<section class="panel">
+<strong>2 · Verifica accesso alla cartella trovata</strong>
+<button id="permission" disabled>Verifica / richiedi permesso di lettura-scrittura</button>
+<button id="list" disabled>Elenca contenuto della cartella</button>
+<div class="status" id="result">Nessuna cartella recuperata.</div>
+</section>
+<p class="muted">Questo test verifica l'instradamento MAGem_Folder_ID → record IndexedDB → handle cartella. L'identificativo è inserito manualmente: la lettura effettiva dai metadati MP4 sarà un test successivo.</p>
+<p><a href="./folder-routing-manager-test.html">Torna alla pagina lato Manager</a></p>
+<script>
+(()=>{const $=id=>document.getElementById(id),DB="MAGem_Folder_Routing_Test",STORE="folders";let db=null,record=null,dir=null;
+function out(id,v){$(id).textContent=typeof v==="string"?v:JSON.stringify(v,null,2)}
+function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE)}})}
+function get(key){return new Promise((ok,no)=>{const t=db.transaction(STORE,"readonly"),r=t.objectStore(STORE).get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+(async()=>{try{db=await openDB();out("status","IndexedDB aperto. Origine: "+location.origin)}catch(e){out("status","Errore IndexedDB: "+e.message)}})();
+$("lookup").onclick=async()=>{try{const id=$("fid").value.trim();if(!id)throw Error("Inserisci un MAGem_Folder_ID");record=await get(id);if(!record?.handle){dir=null;$("permission").disabled=$("list").disabled=true;out("status",{found:false,MAGem_Folder_ID:id,message:"Nessuna cartella registrata con questo identificativo."});return}dir=record.handle;$("permission").disabled=$("list").disabled=false;out("status",{found:true,MAGem_Folder_ID:id,folderName:record.folderName,handleType:dir.constructor?.name,kind:dir.kind,savedAt:record.savedAt,origin:location.origin})}catch(e){out("status","Ricerca fallita: "+e.name+" · "+e.message)}};
+$("permission").onclick=async()=>{if(!dir)return;try{const before=await dir.queryPermission({mode:"readwrite"});let after=before;if(before!=="granted")after=await dir.requestPermission({mode:"readwrite"});out("result",{permissionBefore:before,permissionAfter:after,folder:dir.name})}catch(e){out("result","Errore permessi: "+e.name+" · "+e.message)}};
+$("list").onclick=async()=>{if(!dir)return;try{const p=await dir.queryPermission({mode:"read"});if(p!=="granted")throw Error("Permesso di lettura non concesso: "+p);const entries=[];for await(const [name,h] of dir.entries()){entries.push({name,kind:h.kind});if(entries.length>=30)break}out("result",{folder:dir.name,entriesShown:entries.length,entries})}catch(e){out("result","Elenco fallito: "+e.name+" · "+e.message)}};
+})();
+</script></main></body></html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111827"><title>MAGem · Handle Bridge · VideoLab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px 14px 40px;background:#10151f;color:#f3f6fa;font:16px/1.45 system-ui;max-width:820px;margin:auto}h1{font-size:1.3rem}.muted{color:#aab6c6;font-size:.9rem}.panel{background:#1b2432;border:1px solid #344154;border-radius:13px;padding:14px;margin:14px 0}button{width:100%;padding:13px;margin:6px 0;border:1px solid #40516a;border-radius:10px;background:#263449;color:white;font:inherit}.primary{background:#1769aa}.status{white-space:pre-wrap;overflow-wrap:anywhere;background:#0d1521;padding:12px;border-radius:9px;font-size:.88rem;color:#d4deea}a{color:#8fc5ff}
+</style></head><body><main>
+<h1>MAGem · Handle Bridge — lato VideoLab</h1>
+<p class="muted">Apri questa pagina dopo aver salvato un handle dalla pagina lato Manager. Le prove non toccano video o JSON originali.</p>
+<section class="panel">
+<strong>1 · Recupera l'handle da IndexedDB</strong>
+<button class="primary" id="load">Recupera cartella salvata dal Manager</button>
+<div class="status" id="status">In attesa.</div>
+</section>
+<section class="panel">
+<strong>2 · Verifica permesso e contenuto</strong>
+<button id="permission" disabled>Verifica / richiedi permesso di lettura-scrittura</button>
+<button id="list" disabled>Elenca i primi 20 elementi della cartella</button>
+<button id="write" disabled>Crea e cancella un file di prova</button>
+<div class="status" id="result">Nessun handle recuperato.</div>
+</section>
+<section class="panel">
+<strong>3 · Seleziona un video (solo lettura)</strong>
+<button class="primary" id="pick">Seleziona un video con il selettore Android</button>
+<input id="file" type="file" accept="video/*" hidden>
+<div class="status" id="picked">Nessun video selezionato.</div>
+</section>
+<p class="muted">Il file temporaneo, se la prova di scrittura riesce, si chiama MAGem_HANDLE_BRIDGE_TEST.txt e viene immediatamente cancellato. Se il browser non consente la cancellazione, la pagina segnala il problema: potrai rimuoverlo manualmente.</p>
+<p><a href="./handle-bridge-manager-test.html">Torna alla pagina lato Manager</a> · <a href="./android-picker-handle-test.html">Prova 1: confronto selettori</a></p>
+<script>
+(()=>{const $=id=>document.getElementById(id),DB="MAGem_Handle_Bridge_Test",STORE="folders",KEY="TEST_FOLDER_01";let db=null,record=null,dir=null;
+function out(id,v){$(id).textContent=typeof v==="string"?v:JSON.stringify(v,null,2)}
+function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE)}})}
+function get(){return new Promise((ok,no)=>{const t=db.transaction(STORE,"readonly"),r=t.objectStore(STORE).get(KEY);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+(async()=>{try{db=await openDB();out("status","IndexedDB aperto. Origine: "+location.origin)}catch(e){out("status","Errore IndexedDB: "+e.message)}})();
+$("load").onclick=async()=>{try{record=await get();if(!record?.handle){dir=null;out("status","Nessun handle trovato. Prima esegui la pagina lato Manager.");return}dir=record.handle;$("permission").disabled=$("list").disabled=$("write").disabled=false;out("status",{recordFound:true,folderId:record.folderId,folderName:record.folderName,handleType:dir.constructor?.name,kind:dir.kind,sameOrigin:location.origin})}catch(e){out("status","Recupero fallito: "+e.name+" · "+e.message)}};
+$("permission").onclick=async()=>{if(!dir)return;try{const before=await dir.queryPermission({mode:"readwrite"});let after=before;if(before!=="granted")after=await dir.requestPermission({mode:"readwrite"});out("result",{permissionBefore:before,permissionAfter:after})}catch(e){out("result","Errore permessi: "+e.name+" · "+e.message)}};
+$("list").onclick=async()=>{if(!dir)return;try{const arr=[];for await(const [name,h] of dir.entries()){arr.push({name,kind:h.kind});if(arr.length>=20)break}out("result",{folder:dir.name,firstEntries:arr,totalShown:arr.length})}catch(e){out("result","Elenco fallito: "+e.name+" · "+e.message)}};
+$("write").onclick=async()=>{if(!dir)return;const name="MAGem_HANDLE_BRIDGE_TEST.txt";let h=null;try{const p=await dir.queryPermission({mode:"readwrite"});if(p!=="granted"){const q=await dir.requestPermission({mode:"readwrite"});if(q!=="granted")throw Error("Permesso di scrittura non concesso")}h=await dir.getFileHandle(name,{create:true});const w=await h.createWritable();await w.write("MAGem handle bridge test · "+new Date().toISOString());await w.close();await dir.removeEntry(name);out("result","RIUSCITO: file temporaneo creato, scritto e cancellato tramite handle recuperato da IndexedDB.")}catch(e){out("result","Prova scrittura/cancellazione non completata: "+e.name+" · "+e.message+(h?" Verifica se il file temporaneo è rimasto nella cartella.":""))}};
+$("pick").onclick=()=>$("file").click();
+$("file").onchange=()=>{const f=$("file").files?.[0];if(!f){out("picked","Nessun file selezionato.");return}out("picked",{name:f.name,size:f.size,type:f.type,lastModified:f.lastModified,constructor:f.constructor?.name,hasGetFile:typeof f.getFile==="function",hasIsSameEntry:typeof f.isSameEntry==="function"})};
+})();
+</script></main></body></html>
